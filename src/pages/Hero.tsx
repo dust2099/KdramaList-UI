@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { userApi,type User } from '../features/users';
 
 export default function App() {
@@ -6,6 +6,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<string>('');
   const [error, setError] = useState<string>('');
+  const [isRegistering, setIsRegistering] = useState(false);
 
   // Login Form Inputs
   const [email, setEmail] = useState('');
@@ -15,7 +16,7 @@ export default function App() {
   const [newUsername, setNewUsername] = useState('');
 
   // 1. Test Login
-  const handleLogin = async (e: FormEvent) => {
+  const handleLogin = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
     setStatus('Logging in...');
@@ -32,7 +33,7 @@ export default function App() {
   };
 
   // 2. Test Protected Update (uses authFetch)
-  const handleUpdate = async (e: FormEvent) => {
+  const handleUpdate = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!user) return;
     setError('');
@@ -56,6 +57,21 @@ export default function App() {
     setError('');
   };
 
+  const handleRegister = async (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError('');
+    setStatus('Registering...');
+
+    try {
+      await userApi.register({ email, password, username: newUsername });
+      setIsRegistering(false);
+      setStatus('Registration successful. You can now log in.');
+    } catch (err) {
+      setStatus('');
+      setError(err instanceof Error ? err.message : 'Registration failed');
+    }
+  }
+
   return (
     <div style={{ maxWidth: '400px', margin: '40px auto', fontFamily: 'sans-serif' }}>
       <h2>Auth & CRUD Test</h2>
@@ -64,8 +80,17 @@ export default function App() {
       {error && <p style={{ color: 'red' }}>{error}</p>}
 
       {!user ? (
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <h3>1. Log In</h3>
+        <form onSubmit={isRegistering ? handleRegister : handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <h3>{isRegistering ? 'Register' : 'Log In'}</h3>
+          {isRegistering && (
+            <input
+              type="text"
+              placeholder="Username"
+              value={newUsername}
+              onChange={(e) => setNewUsername(e.target.value)}
+              required
+            />
+          )}
           <input
             type="email"
             placeholder="Email"
@@ -80,7 +105,17 @@ export default function App() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          <button type="submit">Log In</button>
+          <button type="submit">{isRegistering ? 'Register' : 'Log In'}</button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsRegistering(!isRegistering);
+              setError('');
+              setStatus('');
+            }}
+          >
+            {isRegistering ? 'Back to Log In' : 'Create an account'}
+          </button>
         </form>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
