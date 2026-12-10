@@ -1,3 +1,5 @@
 export { ProfileEditForm } from './components/ProfileEditForm'
+export { LoginForm } from './components/LoginForm'
+export { RegisterForm } from './components/RegisterForm'
 export { userApi } from './api/userApi'
 export type { User, LoginCredentials, UpdateUserPayload } from './types/userTypes'
