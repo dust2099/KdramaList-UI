@@ -23,9 +23,11 @@ export function AppLayout() {
         <Link className="whitespace-nowrap text-lg font-bold tracking-tight text-white" to="/">K-Drama List</Link>
         <nav aria-label="Main navigation" className="flex items-center gap-5 text-sm text-slate-400 max-md:order-3 max-md:w-full max-md:justify-between">
           <Link className="transition-colors hover:text-white" to="/">Home</Link>
+          <Link className="transition-colors hover:text-white" to="/series">Series</Link>
           <Link className="transition-colors hover:text-white" to="/about">About</Link>
           <Link className="transition-colors hover:text-white" to="/watchlist">Watchlist</Link>
           {user && <Link className="transition-colors hover:text-white" to="/profile">Profile</Link>}
+          {user?.role === 'admin' && <Link className="transition-colors hover:text-white" to="/admin/series">Manage</Link>}
         </nav>
         <div className="ml-auto flex items-center gap-3 whitespace-nowrap">
           {user ? (

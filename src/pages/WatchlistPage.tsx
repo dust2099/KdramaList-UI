@@ -1,33 +1,124 @@
-const sampleDramas = [
-  { title: 'Crash Landing on You', year: 2019, status: 'Completed', genre: 'Romance · Drama', art: 'bg-gradient-to-br from-violet-600 to-pink-500' },
-  { title: 'Twenty-Five Twenty-One', year: 2022, status: 'Watching', genre: 'Coming of age · Romance', art: 'bg-gradient-to-br from-cyan-700 to-green-500' },
-  { title: 'Extraordinary Attorney Woo', year: 2022, status: 'Plan to watch', genre: 'Legal · Drama', art: 'bg-gradient-to-br from-orange-600 to-yellow-500' },
-];
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { seriesApi } from '../features/series/seriesApi';
+import type { UserSeries } from '../features/series/seriesTypes';
 
 export function WatchlistPage() {
+  const [series, setSeries] = useState<UserSeries[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    seriesApi.getMySeries()
+      .then((items) => {
+        if (active) setSeries(items);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Could not load your watchlist');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const refresh = async () => {
+    setSeries(await seriesApi.getMySeries());
+  };
+
+  const handleFavorite = async (item: UserSeries) => {
+    setBusy(true);
+    setError('');
+    try {
+      await seriesApi.setFavorite(item.id, false);
+      await refresh();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : 'Could not update favorite');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEpisode = async (item: UserSeries, episodeNumber: number) => {
+    setBusy(true);
+    setError('');
+    try {
+      await seriesApi.setEpisodeWatched(item.id, episodeNumber, false);
+      await refresh();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : 'Could not update watched episodes');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="mx-auto max-w-[820px]">
       <span className="text-[11px] font-bold tracking-[0.13em] text-violet-300">PRIVATE PAGE · SIGNED-IN USERS</span>
       <h1 className="my-4 text-4xl font-extrabold tracking-[-0.06em] text-white sm:text-5xl">My watchlist</h1>
       <p className="max-w-[620px] text-base leading-7 text-slate-400">
-        This is sample content to demonstrate a protected view. Replace these examples
-        with data from your API when you are ready.
+        Your favorites and episode progress. Browse the <Link className="text-violet-300 hover:text-white" to="/series">series catalog</Link> to add more.
       </p>
-      <div className="mt-[30px] grid gap-[13px]">
-        {sampleDramas.map((drama, index) => (
-          <article className="flex items-center gap-4 rounded-2xl border border-slate-700/50 bg-slate-900/70 p-[13px]" key={drama.title}>
-            <div className={`grid h-[82px] w-[74px] shrink-0 place-items-center rounded-xl text-sm font-bold text-white/80 max-sm:h-[68px] max-sm:w-[56px] ${drama.art}`} aria-hidden="true">
-              <span>{String(index + 1).padStart(2, '0')}</span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-violet-300">{drama.status}</span>
-              <h2 className="mb-2 mt-1.5 text-[17px] font-semibold text-slate-100">{drama.title}</h2>
-              <p className="text-[13px] leading-relaxed text-slate-400">{drama.year} <span aria-hidden="true">·</span> {drama.genre}</p>
-            </div>
-            <span className="px-2 text-xl text-slate-500 max-sm:px-1" aria-hidden="true">↗</span>
-          </article>
-        ))}
-      </div>
+
+      {error && <p role="alert" className="mt-5 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
+      {loading ? (
+        <p className="mt-8 text-slate-400">Loading your watchlist...</p>
+      ) : series.length === 0 ? (
+        <p className="mt-8 rounded-2xl border border-slate-700/50 bg-slate-900/70 p-6 text-slate-400">
+          You have not saved any dramas yet.
+        </p>
+      ) : (
+        <div className="mt-[30px] grid gap-[13px]">
+          {series.map((item) => (
+            <article key={item.id} className="rounded-2xl border border-slate-700/50 bg-slate-900/70 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-[17px] font-semibold text-slate-100">{item.title}</h2>
+                  <p className="mt-1 text-[13px] text-slate-400">
+                    {[item.releaseYear, item.totalEpisodes ? `${item.totalEpisodes} episodes` : null].filter(Boolean).join(' · ') || 'Details coming soon'}
+                  </p>
+                </div>
+                {item.isFavorite && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleFavorite(item)}
+                    className="rounded-lg border border-slate-600/50 px-3 py-2 text-sm text-slate-300 hover:bg-white/5 disabled:opacity-50"
+                  >
+                    Remove favorite
+                  </button>
+                )}
+              </div>
+              {item.watchedEpisodes.length > 0 ? (
+                <div className="mt-4">
+                  <p className="mb-2 text-sm text-slate-300">Watched episodes</p>
+                  <div className="flex flex-wrap gap-2">
+                    {item.watchedEpisodes.map((episode) => (
+                      <button
+                        key={episode}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleEpisode(item, episode)}
+                        aria-label={`Unmark episode ${episode} of ${item.title}`}
+                        className="rounded-lg bg-violet-500/15 px-3 py-1.5 text-sm text-violet-200 hover:bg-violet-500/25 disabled:opacity-50"
+                      >
+                        Ep {episode} ×
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-slate-400">No episodes marked watched.</p>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

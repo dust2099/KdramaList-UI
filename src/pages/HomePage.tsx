@@ -16,23 +16,23 @@ export function HomePage() {
         <Link className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-violet-500 px-4 text-sm font-semibold text-white transition hover:-translate-y-px hover:bg-violet-600" to={user ? '/watchlist' : '/register'}>
           {user ? 'Open my watchlist' : 'Create your account'}
         </Link>
-        <Link className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-slate-600/50 bg-white/5 px-4 text-sm font-semibold text-slate-200 transition hover:-translate-y-px hover:bg-white/10" to="/about">Explore the public page</Link>
+        <Link className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-slate-600/50 bg-white/5 px-4 text-sm font-semibold text-slate-200 transition hover:-translate-y-px hover:bg-white/10" to="/series">Browse dramas</Link>
       </div>
       <div className="mt-16 grid grid-cols-1 gap-4 md:mt-[76px] md:grid-cols-3">
         <article className="rounded-2xl border border-slate-700/50 bg-slate-900/70 p-[22px]">
           <span className="text-xs font-bold text-violet-300">01</span>
           <h2 className="my-2 text-[17px] font-semibold text-slate-100">Discover</h2>
-          <p className="text-[13px] leading-relaxed text-slate-400">Browse a sample of the kind of drama details your app can show.</p>
+          <p className="text-[13px] leading-relaxed text-slate-400">Browse the public drama catalog.</p>
         </article>
         <article className="rounded-2xl border border-slate-700/50 bg-slate-900/70 p-[22px]">
           <span className="text-xs font-bold text-violet-300">02</span>
           <h2 className="my-2 text-[17px] font-semibold text-slate-100">Keep track</h2>
-          <p className="text-[13px] leading-relaxed text-slate-400">Use a private watchlist view as a starting point for your real data.</p>
+          <p className="text-[13px] leading-relaxed text-slate-400">Save favorites and track the episodes you have watched.</p>
         </article>
         <article className="rounded-2xl border border-slate-700/50 bg-slate-900/70 p-[22px]">
           <span className="text-xs font-bold text-violet-300">03</span>
           <h2 className="my-2 text-[17px] font-semibold text-slate-100">Make it yours</h2>
-          <p className="text-[13px] leading-relaxed text-slate-400">These are simple test views you can freely reshape as the app grows.</p>
+          <p className="text-[13px] leading-relaxed text-slate-400">Series details are managed by an administrator.</p>
         </article>
       </div>
     </section>

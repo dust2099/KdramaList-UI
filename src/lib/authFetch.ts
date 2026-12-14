@@ -7,7 +7,7 @@ export const setAccessToken = (token: string | null) => {
 }
 
 export async function refreshAccessToken(): Promise<string> {
-    const response = await fetch(`${BASE_URL}/auth/refresh`, {
+    const response = await fetch(`${BASE_URL}/users/refresh`, {
         method: 'POST',
         credentials: 'include',
     })
