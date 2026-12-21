@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { seriesApi } from '../features/series/seriesApi';
+import { SeriesPoster } from '../features/series/components/SeriesPoster';
 import type { Series, SeriesPayload } from '../features/series/seriesTypes';
 
 const emptyForm = {
@@ -140,10 +141,19 @@ export function AdminSeriesPage() {
           Synopsis
           <textarea rows={3} value={form.synopsis} onChange={(event) => updateField('synopsis', event.target.value)} className="rounded-lg border border-slate-600/50 bg-slate-950 px-3 py-2 text-white" />
         </label>
-        <label className="flex flex-col gap-1 text-sm text-slate-300 sm:col-span-2">
-          Poster URL
-          <input type="url" value={form.posterUrl} onChange={(event) => updateField('posterUrl', event.target.value)} className="rounded-lg border border-slate-600/50 bg-slate-950 px-3 py-2 text-white" />
-        </label>
+        <div className="flex flex-col gap-3 text-sm text-slate-300 sm:col-span-2">
+          <label htmlFor="poster-url">Poster image URL</label>
+          <div className="flex flex-wrap gap-2">
+            <input id="poster-url" type="url" value={form.posterUrl} onChange={(event) => updateField('posterUrl', event.target.value)} className="min-w-0 flex-1 rounded-lg border border-slate-600/50 bg-slate-950 px-3 py-2 text-white" />
+            <button type="button" disabled={busy || !form.posterUrl} onClick={() => updateField('posterUrl', '')} className="rounded-lg border border-slate-600/50 px-3 py-2 text-sm text-slate-300 hover:bg-white/5 disabled:opacity-50">
+              Remove image
+            </button>
+          </div>
+          <div>
+            <p className="mb-2 text-xs text-slate-500">Preview</p>
+            <SeriesPoster posterUrl={form.posterUrl.trim() || null} title={form.title.trim() || 'Drama'} className="h-40 w-28 rounded-lg object-cover" />
+          </div>
+        </div>
         <div className="flex gap-2 sm:col-span-2">
           <button type="submit" disabled={busy} className="rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-600 disabled:opacity-50">
             {busy ? 'Saving...' : editingId === null ? 'Add series' : 'Save changes'}
