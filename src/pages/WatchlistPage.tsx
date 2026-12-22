@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Check, CheckCheck, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { seriesApi } from '../features/series/seriesApi';
 import { SeriesPoster } from '../features/series/components/SeriesPoster';
@@ -6,10 +7,10 @@ import type { UserSeries } from '../features/series/seriesTypes';
 
 export function WatchlistPage() {
   const [series, setSeries] = useState<UserSeries[]>([]);
-  const [episodeNumber, setEpisodeNumber] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [expandedSeriesId, setExpandedSeriesId] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -37,7 +38,7 @@ export function WatchlistPage() {
     setBusy(true);
     setError('');
     try {
-      await seriesApi.setFavorite(item.id, false);
+      await seriesApi.setFavorite(item.id, !item.isFavorite);
       await refresh();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : 'Could not update favorite');
@@ -46,11 +47,15 @@ export function WatchlistPage() {
     }
   };
 
-  const handleEpisode = async (item: UserSeries, episodeNumber: number) => {
+  const handleEpisodeProgress = async (item: UserSeries, episodeNumber: number) => {
     setBusy(true);
     setError('');
     try {
-      await seriesApi.setEpisodeWatched(item.id, episodeNumber, false);
+      await seriesApi.setEpisodeProgress(
+        item.id,
+        episodeNumber,
+        item.watchedEpisodes,
+      );
       await refresh();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : 'Could not update watched episodes');
@@ -59,25 +64,18 @@ export function WatchlistPage() {
     }
   };
 
-  const handleMarkEpisode = async (item: UserSeries) => {
-    const number = Number(episodeNumber[item.id]);
-    if (!Number.isInteger(number) || number < 1) {
-      setError('Enter a positive episode number.');
-      return;
-    }
-    if (item.totalEpisodes !== null && number > item.totalEpisodes) {
-      setError(`Episode number cannot exceed ${item.totalEpisodes}.`);
-      return;
-    }
-
+  const handleFinished = async (item: UserSeries) => {
+    if (!item.totalEpisodes) return;
     setBusy(true);
     setError('');
     try {
-      await seriesApi.setEpisodeWatched(item.id, number, true);
+      await seriesApi.setFinished(
+        item.id,
+        !item.isFinished,
+      );
       await refresh();
-      setEpisodeNumber((current) => ({ ...current, [item.id]: '' }));
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : 'Could not mark episode');
+      setError(actionError instanceof Error ? actionError.message : 'Could not update finished status');
     } finally {
       setBusy(false);
     }
@@ -101,75 +99,130 @@ export function WatchlistPage() {
       ) : (
         <div className="mt-[30px] grid gap-[13px]">
           {series.map((item) => (
-            <article key={item.id} className="relative isolate overflow-hidden rounded-2xl border border-slate-700/50 bg-slate-900/70">
-              <SeriesPoster posterUrl={item.posterUrl} title={item.title} className="absolute inset-0 h-full w-full object-cover" />
-              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/90 to-slate-950/95" />
-              <div className="relative z-10 ml-auto max-w-[88%] p-5">
+            <article
+              key={item.id}
+              role="button"
+              tabIndex={0}
+              aria-expanded={expandedSeriesId === item.id}
+              onClick={() => setExpandedSeriesId((current) =>
+                current === item.id ? null : item.id,
+              )}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setExpandedSeriesId((current) =>
+                    current === item.id ? null : item.id,
+                  );
+                }
+              }}
+              className="group relative isolate cursor-pointer overflow-hidden rounded-2xl border border-slate-700/50 bg-slate-900/70"
+            >
+              <SeriesPoster
+                posterUrl={item.posterUrl}
+                title={item.title}
+                objectPosition={`${item.posterPositionX}% ${item.posterPositionY}%`}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-white/35 via-white/55 to-white/65 dark:from-slate-950/55 dark:via-slate-950/55 dark:to-slate-950/55" />
+              <div className="relative z-10 ml-auto max-w-[88%] rounded-2xl border border-transparent p-5 transition-all duration-200 group-hover:border-white/70 group-hover:bg-white/85 group-hover:shadow-xl group-hover:backdrop-blur-md dark:group-hover:border-slate-700/70 dark:group-hover:bg-slate-950/80">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-[17px] font-semibold text-slate-100">{item.title}</h2>
                     <p className="mt-1 text-[13px] font-medium text-slate-200">
-                      {[item.releaseYear, item.totalEpisodes ? `${item.totalEpisodes} episodes` : null].filter(Boolean).join(' · ') || 'Details coming soon'}
+                      {[item.releaseYear, item.isFinished ? null : item.totalEpisodes ? `${item.totalEpisodes} episodes` : null].filter(Boolean).join(' · ') || 'Details coming soon'}
                     </p>
                   </div>
-                  {item.isFavorite && (
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => handleFavorite(item)}
-                      className="rounded-lg border border-slate-600/50 px-3 py-2 text-sm text-slate-300 hover:bg-white/5 disabled:opacity-50"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleFavorite(item);
+                      }}
+                      aria-pressed={item.isFavorite}
+                      aria-label={item.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                      title={item.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                      className={`grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:hover:bg-white/10 disabled:opacity-50 ${
+                        item.isFavorite
+                          ? 'text-amber-500'
+                          : 'text-slate-600 dark:text-slate-200'
+                      }`}
                     >
-                      Remove favorite
+                      <Star
+                        aria-hidden="true"
+                        className="h-6 w-6"
+                        fill={item.isFavorite ? 'currentColor' : 'none'}
+                        strokeWidth={3}
+                      />
                     </button>
-                  )}
+                    {item.totalEpisodes !== null && item.totalEpisodes > 0 && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleFinished(item);
+                        }}
+                        aria-pressed={item.isFinished}
+                        aria-label={item.isFinished ? 'Mark as not finished' : 'Mark as finished'}
+                        title={item.isFinished ? 'Mark as not finished' : 'Mark as finished'}
+                        className={`grid h-10 w-10 place-items-center rounded-full transition hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:hover:bg-white/10 disabled:opacity-50 ${
+                          item.isFinished
+                            ? 'text-violet-600 dark:text-violet-300'
+                            : 'text-slate-600 dark:text-slate-200'
+                        }`}
+                      >
+                        {item.isFinished
+                          ? <CheckCheck aria-hidden="true" className="h-6 w-6" strokeWidth={3} />
+                          : <Check aria-hidden="true" className="h-6 w-6" strokeWidth={3} />}
+                      </button>
+                    )}
                 </div>
-                {item.watchedEpisodes.length > 0 ? (
-                  <div className="mt-4">
-                    <p className="mb-2 text-sm text-slate-300">Watched episodes</p>
+                {expandedSeriesId === item.id &&
+                item.totalEpisodes !== null &&
+                item.totalEpisodes > 0 &&
+                !item.isFinished ? (
+                  <div className="mt-4 border-t border-slate-700/50 pt-4">
+                    <p className="mb-2 text-sm text-slate-300">Episode progress</p>
                     <div className="flex flex-wrap gap-2">
-                      {item.watchedEpisodes.map((episode) => (
-                        <button
-                          key={episode}
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleEpisode(item, episode)}
-                          aria-label={`Unmark episode ${episode} of ${item.title}`}
-                          className="rounded-lg bg-violet-500/15 px-3 py-1.5 text-sm text-violet-200 hover:bg-violet-500/25 disabled:opacity-50"
-                        >
-                          Ep {episode} ×
-                        </button>
-                      ))}
+                      {Array.from(
+                        { length: item.totalEpisodes },
+                        (_, index) => index + 1,
+                      ).map((episode) => {
+                        const isWatched = item.watchedEpisodes.includes(episode);
+                        return (
+                          <button
+                            key={episode}
+                            type="button"
+                            disabled={busy}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleEpisodeProgress(item, episode);
+                            }}
+                            aria-label={`Mark through episode ${episode} of ${item.title}`}
+                            aria-pressed={isWatched}
+                            className={`grid h-9 min-w-9 place-items-center rounded-lg border px-2 text-sm font-semibold transition disabled:opacity-50 ${
+                              isWatched
+                                ? 'border-violet-500 bg-violet-500 text-white hover:bg-violet-600'
+                                : 'border-slate-600/50 bg-card text-foreground hover:bg-muted'
+                            }`}
+                          >
+                            {episode}
+                          </button>
+                        );
+                      })}
                     </div>
+                    <p className="mt-2 text-xs text-slate-400">
+                      Click an episode to mark through it. Marking a lower episode clears episodes after it.
+                    </p>
                   </div>
-                ) : (
-                  <p className="mt-4 text-sm text-slate-400">No episodes marked watched.</p>
-                )}
-                <form
-                  className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-700/50 pt-4"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    handleMarkEpisode(item);
-                  }}
-                >
-                  <label className="text-sm text-slate-300" htmlFor={`episode-${item.id}`}>Add watched episode</label>
-                  <input
-                    id={`episode-${item.id}`}
-                    type="number"
-                    min="1"
-                    max={item.totalEpisodes ?? undefined}
-                    value={episodeNumber[item.id] ?? ''}
-                    disabled={busy}
-                    onChange={(event) => setEpisodeNumber((current) => ({ ...current, [item.id]: event.target.value }))}
-                    className="w-24 rounded-lg border border-slate-600/50 bg-slate-950 px-2 py-2 text-sm text-white disabled:opacity-50"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="rounded-xl bg-violet-500 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-600 disabled:opacity-50"
-                  >
-                    Mark watched
-                  </button>
-                </form>
+                ) : expandedSeriesId === item.id && (item.totalEpisodes === null || item.totalEpisodes <= 0) ? (
+                  <p className="mt-4 border-t border-slate-700/50 pt-4 text-sm text-slate-400">
+                    Episode count is not set for this drama.
+                  </p>
+                ) : null}
+                </div>
               </div>
             </article>
           ))}

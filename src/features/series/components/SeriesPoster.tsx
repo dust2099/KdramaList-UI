@@ -4,9 +4,15 @@ interface SeriesPosterProps {
   posterUrl: string | null;
   title: string;
   className: string;
+  objectPosition?: string;
 }
 
-export function SeriesPoster({ posterUrl, title, className }: SeriesPosterProps) {
+export function SeriesPoster({
+  posterUrl,
+  title,
+  className,
+  objectPosition,
+}: SeriesPosterProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   if (!posterUrl || failedUrl === posterUrl) {
@@ -27,6 +33,7 @@ export function SeriesPoster({ posterUrl, title, className }: SeriesPosterProps)
       alt={`${title} poster`}
       onError={() => setFailedUrl(posterUrl)}
       className={className}
+      style={{ objectPosition }}
     />
   );
 }

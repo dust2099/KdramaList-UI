@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { seriesApi } from '../features/series/seriesApi';
 import { SeriesPoster } from '../features/series/components/SeriesPoster';
 import type { Series, SeriesPayload } from '../features/series/seriesTypes';
@@ -9,6 +9,8 @@ const emptyForm = {
   releaseYear: '',
   totalEpisodes: '',
   posterUrl: '',
+  posterPositionX: '50',
+  posterPositionY: '50',
 };
 
 export function AdminSeriesPage() {
@@ -19,6 +21,14 @@ export function AdminSeriesPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const cropDrag = useRef<{
+    startX: number;
+    startY: number;
+    positionX: number;
+    positionY: number;
+    width: number;
+    height: number;
+  } | null>(null);
 
   const loadSeries = async () => {
     setError('');
@@ -65,6 +75,8 @@ export function AdminSeriesPage() {
       releaseYear: form.releaseYear ? Number(form.releaseYear) : null,
       totalEpisodes: form.totalEpisodes ? Number(form.totalEpisodes) : null,
       posterUrl: form.posterUrl.trim() || null,
+      posterPositionX: Number(form.posterPositionX),
+      posterPositionY: Number(form.posterPositionY),
     };
 
     try {
@@ -92,6 +104,8 @@ export function AdminSeriesPage() {
       releaseYear: item.releaseYear?.toString() ?? '',
       totalEpisodes: item.totalEpisodes?.toString() ?? '',
       posterUrl: item.posterUrl ?? '',
+      posterPositionX: item.posterPositionX.toString(),
+      posterPositionY: item.posterPositionY.toString(),
     });
     setStatus('');
   };
@@ -115,6 +129,38 @@ export function AdminSeriesPage() {
 
   const updateField = (field: keyof typeof emptyForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const handleCropPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!form.posterUrl.trim()) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    cropDrag.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      positionX: Number(form.posterPositionX),
+      positionY: Number(form.posterPositionY),
+      width: bounds.width,
+      height: bounds.height,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleCropPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = cropDrag.current;
+    if (!drag) return;
+    const positionX = Math.round(Math.max(
+      0,
+      Math.min(100, drag.positionX - ((event.clientX - drag.startX) / drag.width) * 100),
+    ));
+    const positionY = Math.round(Math.max(
+      0,
+      Math.min(100, drag.positionY - ((event.clientY - drag.startY) / drag.height) * 100),
+    ));
+    setForm((current) => ({
+      ...current,
+      posterPositionX: positionX.toString(),
+      posterPositionY: positionY.toString(),
+    }));
   };
 
   return (
@@ -145,14 +191,86 @@ export function AdminSeriesPage() {
           <label htmlFor="poster-url">Poster image URL</label>
           <div className="flex flex-wrap gap-2">
             <input id="poster-url" type="url" value={form.posterUrl} onChange={(event) => updateField('posterUrl', event.target.value)} className="min-w-0 flex-1 rounded-lg border border-slate-600/50 bg-slate-950 px-3 py-2 text-white" />
-            <button type="button" disabled={busy || !form.posterUrl} onClick={() => updateField('posterUrl', '')} className="rounded-lg border border-slate-600/50 px-3 py-2 text-sm text-slate-300 hover:bg-white/5 disabled:opacity-50">
+            <button
+          type="button"
+          disabled={busy || !form.posterUrl}
+          onClick={() => setForm((current) => ({
+            ...current,
+            posterUrl: '',
+            posterPositionX: '50',
+            posterPositionY: '50',
+          }))}
+          className="rounded-lg border border-slate-600/50 px-3 py-2 text-sm text-slate-300 hover:bg-white/5 disabled:opacity-50"
+            >
               Remove image
             </button>
           </div>
-          <div>
-            <p className="mb-2 text-xs text-slate-500">Preview</p>
-            <SeriesPoster posterUrl={form.posterUrl.trim() || null} title={form.title.trim() || 'Drama'} className="h-40 w-28 rounded-lg object-cover" />
+            <div className="max-w-[520px]">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <p className="text-xs font-medium text-slate-400">Preview · drag to reposition</p>
+            <button
+              type="button"
+              disabled={busy || !form.posterUrl}
+              onClick={() => setForm((current) => ({
+                ...current,
+                posterPositionX: '50',
+                posterPositionY: '50',
+              }))}
+              className="text-xs font-semibold text-violet-300 hover:text-violet-200 disabled:opacity-50"
+            >
+              Reset position
+            </button>
           </div>
+          <div
+            aria-label="Poster crop preview. Drag the image to reposition it."
+            className="relative aspect-video touch-none overflow-hidden rounded-xl border border-slate-600/50 bg-slate-950"
+            onPointerDown={handleCropPointerDown}
+            onPointerMove={handleCropPointerMove}
+            onPointerUp={() => { cropDrag.current = null; }}
+            onPointerCancel={() => { cropDrag.current = null; }}
+            style={{ cursor: form.posterUrl ? 'grab' : 'default' }}
+          >
+            <SeriesPoster
+              posterUrl={form.posterUrl.trim() || null}
+              title={form.title.trim() || 'Drama'}
+              objectPosition={`${form.posterPositionX}% ${form.posterPositionY}%`}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/35 via-white/55 to-white/65 dark:from-slate-950/55 dark:via-slate-950/55 dark:to-slate-950/55" />
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex w-[58%] flex-col justify-center p-4 text-foreground">
+              <p className="text-lg font-bold drop-shadow-sm">{form.title.trim() || 'Drama title'}</p>
+              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted-foreground drop-shadow-sm">
+                {form.synopsis.trim() || 'Your series synopsis will appear here.'}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <label className="flex items-center gap-2 text-xs text-slate-400">
+              Horizontal
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={form.posterPositionX}
+                onChange={(event) => updateField('posterPositionX', event.target.value)}
+                className="min-w-0 flex-1 accent-violet-500"
+                aria-label="Horizontal poster position"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-xs text-slate-400">
+              Vertical
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={form.posterPositionY}
+                onChange={(event) => updateField('posterPositionY', event.target.value)}
+                className="min-w-0 flex-1 accent-violet-500"
+                aria-label="Vertical poster position"
+              />
+            </label>
+          </div>
+        </div>
         </div>
         <div className="flex gap-2 sm:col-span-2">
           <button type="submit" disabled={busy} className="rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-600 disabled:opacity-50">

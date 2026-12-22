@@ -10,7 +10,7 @@ export function AboutPage() {
         Use it as an example for help pages, discovery pages, or other content everyone
         should be able to see.
       </p>
-      <div className="my-7 rounded-2xl border border-slate-700/50 bg-slate-900/70 p-[22px] text-violet-200">
+      <div className="my-7 rounded-2xl border border-slate-700/50 bg-slate-900/70 p-[22px] text-violet-700 dark:text-violet-200">
         <strong>Try the access rules</strong>
         <p className="mb-0 mt-2 leading-relaxed text-slate-400">Open Watchlist while signed out to see the login redirect. Sign in to return to the private view.</p>
       </div>
