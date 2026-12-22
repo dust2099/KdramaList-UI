@@ -47,6 +47,42 @@ export const seriesApi = {
     await ensureSuccess(response, 'Could not update watched episodes');
   },
 
+  setEpisodeProgress: async (
+    seriesId: number,
+    episodeNumber: number,
+    watchedEpisodeNumbers: number[],
+  ): Promise<void> => {
+    const episodesToMark = Array.from(
+      { length: episodeNumber },
+      (_, index) => index + 1,
+    ).filter((number) => !watchedEpisodeNumbers.includes(number));
+
+    await Promise.all(
+      episodesToMark.map((number) =>
+        seriesApi.setEpisodeWatched(seriesId, number, true),
+      ),
+    );
+
+    await Promise.all(
+      watchedEpisodeNumbers
+        .filter((number) => number > episodeNumber)
+        .map((number) =>
+          seriesApi.setEpisodeWatched(seriesId, number, false),
+        ),
+    );
+  },
+
+  setFinished: async (
+    seriesId: number,
+    isFinished: boolean,
+  ): Promise<void> => {
+    const response = await authFetch(`/me/series/${seriesId}/finished`, {
+      method: 'PUT',
+      body: JSON.stringify({ isFinished }),
+    });
+    await ensureSuccess(response, 'Could not update finished status');
+  },
+
   createSeries: async (payload: SeriesPayload): Promise<Series> => {
     const response = await authFetch('/series', {
       method: 'POST',
